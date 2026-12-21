@@ -203,6 +203,12 @@ pub(crate) fn rejected_temperature(err: &anyhow::Error) -> bool {
     (text.contains("(400)") || text.contains("(422)")) && text.contains("temperature")
 }
 
+/// A 400 or 422 asking for `max_completion_tokens` in place of `max_tokens`.
+pub(crate) fn rejected_max_tokens(err: &anyhow::Error) -> bool {
+    let text = format!("{err:#}").to_lowercase();
+    (text.contains("(400)") || text.contains("(422)")) && text.contains("max_completion_tokens")
+}
+
 /// A refusal of the thinking carried on earlier assistant messages.
 pub(crate) fn rejected_history(err: &anyhow::Error) -> bool {
     let text = format!("{err:#}").to_lowercase();
@@ -352,13 +358,18 @@ pub(crate) struct Memo {
     pub strip_history: bool,
     /// Models that refused a temperature, so none is sent to them.
     pub no_temperature: HashSet<String>,
+    /// Models that refused `max_tokens`, so their cap goes in
+    /// `max_completion_tokens`.
+    pub completion_cap: HashSet<String>,
 }
 
-/// A request whose thinking fields and temperature can be rewritten after a
-/// refusal.
+/// A request whose thinking fields, temperature and output cap can be
+/// rewritten after a refusal.
 pub(crate) trait Reasoned: Serialize {
     fn model(&self) -> &str;
     fn temperature_mut(&mut self) -> &mut Option<f64>;
+    /// Moves the output cap to `max_completion_tokens`; false when there was none to move.
+    fn use_completion_cap(&mut self) -> bool;
     fn reasoning_mut(&mut self) -> &mut Map<String, Value>;
     fn history_mut(&mut self) -> Option<&mut [Value]>;
 }
@@ -369,6 +380,11 @@ impl Reasoned for ChatRequest {
     }
     fn temperature_mut(&mut self) -> &mut Option<f64> {
         &mut self.temperature
+    }
+    fn use_completion_cap(&mut self) -> bool {
+        let moved = self.max_tokens.take();
+        self.max_completion_tokens = self.max_completion_tokens.or(moved);
+        moved.is_some()
     }
     fn reasoning_mut(&mut self) -> &mut Map<String, Value> {
         &mut self.reasoning
@@ -384,6 +400,11 @@ impl Reasoned for ToolChatRequest {
     }
     fn temperature_mut(&mut self) -> &mut Option<f64> {
         &mut self.temperature
+    }
+    fn use_completion_cap(&mut self) -> bool {
+        let moved = self.max_tokens.take();
+        self.max_completion_tokens = self.max_completion_tokens.or(moved);
+        moved.is_some()
     }
     fn reasoning_mut(&mut self) -> &mut Map<String, Value> {
         &mut self.reasoning

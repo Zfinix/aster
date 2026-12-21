@@ -529,6 +529,60 @@ async fn a_rejected_image_is_described_instead_of_dropped() {
     assert_eq!(message.content.unwrap_or_default(), "done");
 }
 
+#[tokio::test]
+async fn a_refused_max_tokens_is_resent_as_max_completion_tokens_once_per_model() {
+    let server = wiremock::MockServer::start().await;
+    wiremock::Mock::given(wiremock::matchers::method("GET"))
+        .and(wiremock::matchers::path("/models"))
+        .respond_with(
+            wiremock::ResponseTemplate::new(200)
+                .set_body_json(serde_json::json!({ "data": [{ "id": "mock-model" }] })),
+        )
+        .mount(&server)
+        .await;
+    wiremock::Mock::given(wiremock::matchers::method("POST"))
+        .and(wiremock::matchers::path("/chat/completions"))
+        .and(|req: &wiremock::Request| {
+            let body: serde_json::Value = req.body_json().unwrap_or_default();
+            body.get("max_tokens").is_none() && body.get("max_completion_tokens").is_some()
+        })
+        .respond_with(
+            wiremock::ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                "choices": [{ "message": { "role": "assistant", "content": "done" } }],
+                "usage": { "prompt_tokens": 10, "completion_tokens": 5 }
+            })),
+        )
+        .with_priority(1)
+        .expect(2)
+        .mount(&server)
+        .await;
+    wiremock::Mock::given(wiremock::matchers::method("POST"))
+        .and(wiremock::matchers::path("/chat/completions"))
+        .respond_with(
+            wiremock::ResponseTemplate::new(400).set_body_json(serde_json::json!({
+                "error": { "message": "Unsupported parameter: 'max_tokens' is not supported with this model. Use 'max_completion_tokens' instead." }
+            })),
+        )
+        .with_priority(2)
+        .expect(1)
+        .mount(&server)
+        .await;
+
+    let client = AiClient::new(server.uri(), "test-key", "mock-model").with_max_tokens(Some(4_000));
+    for _ in 0..2 {
+        let message = client
+            .complete_tools_with(
+                "mock-model",
+                vec![serde_json::json!({ "role": "user", "content": "hi" })],
+                Vec::new(),
+                0.0,
+            )
+            .await
+            .expect("turn succeeds");
+        assert_eq!(message.content.unwrap_or_default(), "done");
+    }
+}
+
 fn client_knowing(window: Option<u32>) -> AiClient {
     let client = AiClient::new("https://example.test/v1", "test-key", "test-model");
     client

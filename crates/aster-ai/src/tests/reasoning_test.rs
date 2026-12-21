@@ -116,6 +116,14 @@ fn refusals_are_told_apart_by_what_they_name() {
         anyhow::anyhow!("bad request (400): `temperature` is deprecated for this model.");
     assert!(rejected_temperature(&temperature));
     assert!(!rejected_effort(&temperature));
+
+    let cap = anyhow::anyhow!(
+        "bad request (400): Unsupported parameter: 'max_tokens' is not supported with this model. Use 'max_completion_tokens' instead."
+    );
+    assert!(rejected_max_tokens(&cap));
+    assert!(!rejected_temperature(&cap));
+    assert!(!rejected_effort(&cap));
+    assert!(!rejected_max_tokens(&unrelated));
 }
 
 fn assistant_with_thinking() -> Value {

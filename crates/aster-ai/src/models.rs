@@ -27,6 +27,9 @@ pub struct ChatRequest {
     pub seed: Option<u64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub max_tokens: Option<u32>,
+    /// Carries the output cap for models that refuse `max_tokens`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max_completion_tokens: Option<u32>,
     /// The provider's own thinking fields, from [`crate::reasoning::fields`].
     #[serde(flatten)]
     pub reasoning: serde_json::Map<String, serde_json::Value>,
@@ -224,6 +227,9 @@ pub struct ToolChatRequest {
     pub seed: Option<u64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub max_tokens: Option<u32>,
+    /// Carries the output cap for models that refuse `max_tokens`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max_completion_tokens: Option<u32>,
     /// The provider's own thinking fields, from [`crate::reasoning::fields`].
     #[serde(flatten)]
     pub reasoning: serde_json::Map<String, serde_json::Value>,

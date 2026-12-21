@@ -350,6 +350,7 @@ impl AiClient {
             }),
             seed: self.seed,
             max_tokens: self.max_tokens,
+            max_completion_tokens: None,
             reasoning: self.reasoning_fields(model),
             plugins: self.plugins(),
         }
@@ -630,6 +631,7 @@ impl AiClient {
             stream_options: None,
             seed: self.seed,
             max_tokens: self.output_budget(request_chars).await,
+            max_completion_tokens: None,
             reasoning: self.reasoning_fields(model),
             plugins: Vec::new(),
         };
@@ -855,6 +857,7 @@ impl AiClient {
             }),
             seed: self.seed,
             max_tokens: self.output_budget(request_chars).await,
+            max_completion_tokens: None,
             reasoning: self.reasoning_fields(model),
             plugins: Vec::new(),
         };
@@ -1097,8 +1100,8 @@ impl AiClient {
     }
 
     /// [`Self::send_with_retry`], stepping settings down when the provider
-    /// refuses them: the temperature is dropped, then earlier thinking, then the
-    /// effort is relaxed. Each step is remembered, so it is paid for once.
+    /// refuses them: the output cap is renamed, the temperature dropped, then
+    /// earlier thinking, then the effort relaxed. Each step is remembered.
     async fn send_reasoned<R: Reasoned>(
         &self,
         request: &mut R,
@@ -1106,11 +1109,24 @@ impl AiClient {
     ) -> Result<reqwest::Response> {
         let knob = reasoning::dialect(&self.base_url).knob;
         let mut effort = self.effort_for(request.model());
+        if self.memo().completion_cap.contains(request.model()) {
+            request.use_completion_cap();
+        }
         loop {
             let err = match self.send_with_retry(request, ctx).await {
                 Err(err) => err,
                 sent => return sent,
             };
+            if reasoning::rejected_max_tokens(&err) && request.use_completion_cap() {
+                tracing::debug!(
+                    model = request.model(),
+                    "provider refused max_tokens; sending max_completion_tokens"
+                );
+                self.memo()
+                    .completion_cap
+                    .insert(request.model().to_string());
+                continue;
+            }
             if reasoning::rejected_temperature(&err) && request.temperature_mut().take().is_some() {
                 tracing::debug!(
                     model = request.model(),
