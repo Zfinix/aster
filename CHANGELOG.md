@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-21
+
+### Fixed
+
+- Newer OpenAI and Azure models that refuse `max_tokens` (for example
+  `gpt-6-astra` on Azure OpenAI) no longer fail every turn. Aster resends the
+  output cap as `max_completion_tokens` and remembers the model for the rest
+  of the session. ([#57](https://github.com/Zfinix/aster/issues/57))
+
+## [0.8.0] - 2026-10-31
+
 ### Added
 
 - **DeepSeek Search and Fetch as a web provider.** `DEEPSEEK_API_KEY`, the
@@ -1117,4 +1128,8 @@ taught workflows without touching its prompt.
 [0.5.2]: https://github.com/Zfinix/aster/compare/cli-v0.5.1...cli-v0.5.2
 [0.6.0]: https://github.com/Zfinix/aster/compare/cli-v0.5.2...cli-v0.6.0
 [0.6.1]: https://github.com/Zfinix/aster/compare/cli-v0.6.0...cli-v0.6.1
-[Unreleased]: https://github.com/Zfinix/aster/compare/cli-v0.6.1...HEAD
+[0.7.0]: https://github.com/Zfinix/aster/compare/cli-v0.6.1...cli-v0.7.0
+[0.7.1]: https://github.com/Zfinix/aster/compare/cli-v0.7.0...cli-v0.7.1
+[0.8.0]: https://github.com/Zfinix/aster/compare/cli-v0.7.1...cli-v0.8.0
+[0.8.1]: https://github.com/Zfinix/aster/compare/cli-v0.8.0...cli-v0.8.1
+[Unreleased]: https://github.com/Zfinix/aster/compare/cli-v0.8.1...HEAD
